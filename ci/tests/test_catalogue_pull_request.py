@@ -193,14 +193,15 @@ class CataloguePullRequest(unittest.TestCase):
     def removed_android(self, report):
         return sorted(item["file"] for item in report["removed"] if item["target"][0].startswith("android"))
 
-    def test_release_without_android_removes_the_old_android_entries(self):
+    def test_release_without_android_preserves_the_old_android_entries(self):
         old = self.add_old_android_entries()
         TARGETS.pop("arm64"), TARGETS.pop("armhf")
         output, report = self.dry_run(self.publication())
-        self.assertEqual(self.removed_android(report), old)
-        self.assertEqual(len(report["removed"]), len(TARGETS) + 2)   # nothing of the other plugin
+        self.assertEqual(self.removed_android(report), [])
+        self.assertEqual(sorted(report["untouched_same_plugin"]), sorted(old))
+        self.assertEqual(len(report["removed"]), len(TARGETS))   # nothing of the other plugin
         self.assertFalse([line for line in report["changes"] if "other_pi" in line])
-        self.assertIn("no longer built for Android", (output / "pull-request.md").read_text())
+        self.assertNotIn("no longer built for Android", (output / "pull-request.md").read_text())
 
     def test_release_with_android_arm64_only_keeps_the_old_armhf_entry(self):
         old = self.add_old_android_entries()

@@ -147,3 +147,171 @@
 +endif()
  set(PKG_TARGET_NVR ${PKG_TARGET}-${PKG_TARGET_VERSION})
  message(
+--- a/ci/circleci-build-ubuntu-docker.sh
++++ b/ci/circleci-build-ubuntu-docker.sh
+@@ -21,11 +21,33 @@
+ sleep 5;
+ 
+-if [ "$BUILD_ENV" = "raspbian" ]; then
++runner=$(uname -m)
++echo "Runner: $runner, Docker: $(docker info --format '{{.Architecture}}'), image: $DOCKER_IMAGE"
++platform=()
++if [ "$BUILD_ENV" = debian ]; then
++    case "$OCPN_TARGET" in
++        *-arm64) arch=arm64; platform=(--platform linux/arm64) ;;
++        *-armhf) arch=armhf; platform=(--platform linux/arm/v7) ;;
++        *)       arch=amd64; platform=(--platform linux/amd64) ;;
++    esac
++    case "$runner:$arch" in
++        aarch64:arm64|aarch64:armhf|x86_64:amd64) ;;
++        *) echo "Unexpected runner $runner for $arch" >&2; exit 1 ;;
++    esac
++    docker pull "${platform[@]}" "$DOCKER_IMAGE"
++    probe() { docker run --rm "${platform[@]}" "$DOCKER_IMAGE" dpkg --print-architecture; }
++    # Some ARM64 CPUs lack AArch32 support. Register only the required
++    # interpreter, using an image with a native arm64 manifest, then re-test.
++    if [ "$arch" = armhf ] && ! probe; then
++        docker run --privileged --rm --platform linux/arm64 \
++            tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 --install arm
++    fi
++    actual=$(probe)
++    echo "Debian container: $actual (expected $arch)"
++    test "$actual" = "$arch"
++elif [ "$BUILD_ENV" = raspbian ]; then
+     docker run --rm --privileged multiarch/qemu-user-static:register --reset
+-else
+-    docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
+-fi
+-
+-docker run --privileged -d -ti -e "container=docker"  \
++fi
++
++DOCKER_CONTAINER_ID=$(docker run "${platform[@]}" --privileged -d -ti -e "container=docker"  \
+     -e "CIRCLECI=$CIRCLECI" \
+     -e "CIRCLE_BRANCH=$CIRCLE_BRANCH" \
+@@ -40,7 +62,5 @@
+     -e "TZ=$TZ" \
+     -e "DEBIAN_FRONTEND=$DEBIAN_FRONTEND" \
+-    -v $(pwd):/ci-source:rw -v ~/source_top:/source_top $DOCKER_IMAGE /bin/bash
+-
+-DOCKER_CONTAINER_ID=$(docker ps | grep $DOCKER_IMAGE | awk '{print $1}')
++    -v $(pwd):/ci-source:rw -v ~/source_top:/source_top "$DOCKER_IMAGE" /bin/bash)
+ 
+ echo "Target build: $OCPN_TARGET"
+@@ -192,9 +212,9 @@
+ if type nproc &> /dev/null
+ then
+-    BUILD_FLAGS="-j"$(nproc)
++    BUILD_FLAGS=${BUILD_FLAGS:--j$(nproc)}
+ fi
+ 
+ build_status=0
+-docker exec -ti \
++docker exec \
+     $DOCKER_CONTAINER_ID /bin/bash -xec "bash -xe ci-source/build.sh; rm -rf ci-source/build; mkdir ci-source/build; cd ci-source/build; cmake ..; make $BUILD_FLAGS; make package; chmod -R a+rw ../build;" || build_status=$?
+ 
+--- a/ci/catalogue-pull-request.py
++++ b/ci/catalogue-pull-request.py
+@@ -13,6 +13,5 @@
+ Phases:
+   dry-run    Phase 1. Clone upstream, make the branch (remove this plugin's
+-             older XML for the same targets, and all its Android XML when the
+-             release has no Android build; add the new XML), run upstream's
++             older XML only for targets included in this release; add the new XML), run upstream's
+              own PR checks and write the patch, XML files and PR text to an
+              output directory kept as CircleCI artifacts. Nothing is pushed.
+@@ -66,9 +65,4 @@
+ def version_key(version):
+     return tuple(int(part) if part.isdigit() else -1 for part in re.split(r"[.]", version))
+-
+-
+-def is_android(target):
+-    """Whether a (target, target-version, target-arch) is an Android one."""
+-    return target[0].startswith("android")
+ 
+ 
+@@ -236,9 +230,5 @@
+     new_targets = {entry["target"] for entry in release["files"]}
+     new_version = version_key(release["version"])
+-    # A release holds a package from every build job in .circleci/config.yml, so one
+-    # without Android means the plugin no longer builds it (tp-setup.py --android no).
+-    # Its old Android entries would stay on offer for ever: remove them. An Android
+-    # entry stays if the release still has another Android target (arm64 but no armhf).
+-    android_dropped = not any(is_android(target) for target in new_targets)
++    # An omitted target (including Android) is not permission to retire it.
+     removed, untouched = [], []
+     for path in sorted(metadata.glob("*.xml")):
+@@ -250,6 +240,5 @@
+             continue
+         target, old = tuple(field(root, key) for key in TRIPLE), field(root, "version")
+-        dropped = android_dropped and is_android(target)
+-        if target not in new_targets and not dropped:
++        if target not in new_targets:
+             untouched.append(path.name)   # e.g. a platform this release no longer builds
+             continue
+@@ -258,5 +247,5 @@
+         if version_key(old) > new_version:
+             raise ValueError(f"Refusing downgrade: catalogue has {old} for {'/'.join(target)}")
+-        if version_key(old) == new_version and not dropped:
++        if version_key(old) == new_version:
+             # The same plugin version from a different build (other tarball
+             # URLs) must never replace what users already install. Only a
+@@ -312,7 +301,5 @@
+     message = (f"{release['name']} {release['version']}: update catalogue metadata\n\n"
+                f"Adds {len(added)} metadata files and removes {len(removed)} older "
+-               f"{release['name']} entries.\n"
+-               + ("This release has no Android build: the old Android entries are removed.\n"
+-                  if any(is_android(item["target"]) for item in removed) and android_dropped else ""))
++               f"{release['name']} entries.\n")
+     name, email = identity
+     git(clone, "-c", f"user.name={name}", "-c", f"user.email={email}",
+@@ -328,8 +315,4 @@
+     targets = "\n".join(f"- `{'/'.join(entry['target'])}` — `{entry['name']}`" for entry in release["files"])
+     removed = "\n".join(f"- `{item['file']}` ({item['version']})" for item in info["removed"]) or "- none"
+-    android = ""
+-    if not any(is_android(entry["target"]) for entry in release["files"]) and \
+-            any(is_android(item["target"]) for item in info["removed"]):
+-        android = "\nThis plugin is no longer built for Android, so its Android entries are removed.\n"
+     build = os.environ.get("CIRCLE_BUILD_URL", "")
+     body = f"""{release['name']} {release['version']} catalogue update.
+@@ -343,5 +326,5 @@
+ ### Removed (older {release['name']} entries)
+ {removed}
+-{android}
++
+ ### Checks run before opening this PR
+ - xmllint against upstream `ocpn-plugin.xsd` and `ocpn-plugins.xsd`
+--- a/ci/tests/test_catalogue_pull_request.py
++++ b/ci/tests/test_catalogue_pull_request.py
+@@ -194,12 +194,13 @@
+         return sorted(item["file"] for item in report["removed"] if item["target"][0].startswith("android"))
+ 
+-    def test_release_without_android_removes_the_old_android_entries(self):
++    def test_release_without_android_preserves_the_old_android_entries(self):
+         old = self.add_old_android_entries()
+         TARGETS.pop("arm64"), TARGETS.pop("armhf")
+         output, report = self.dry_run(self.publication())
+-        self.assertEqual(self.removed_android(report), old)
+-        self.assertEqual(len(report["removed"]), len(TARGETS) + 2)   # nothing of the other plugin
++        self.assertEqual(self.removed_android(report), [])
++        self.assertEqual(sorted(report["untouched_same_plugin"]), sorted(old))
++        self.assertEqual(len(report["removed"]), len(TARGETS))   # nothing of the other plugin
+         self.assertFalse([line for line in report["changes"] if "other_pi" in line])
+-        self.assertIn("no longer built for Android", (output / "pull-request.md").read_text())
++        self.assertNotIn("no longer built for Android", (output / "pull-request.md").read_text())
+ 
+     def test_release_with_android_arm64_only_keeps_the_old_armhf_entry(self):
+--- a/ci/ADDING-TO-A-PLUGIN.md
++++ b/ci/ADDING-TO-A-PLUGIN.md
+@@ -17,3 +17,3 @@
+ 
+-Android is built for arm64 only (the armhf build is no longer added; a catalogue entry from an older armhf release stays until it is removed by hand). `--android no` leaves the Android build out of the plugin's `.circleci/config.yml`, for a plugin that doesn't work on Android; the catalogue PR of its next release then also removes its old Android entries, arm64 and armhf. `--android yes` puts the build back. It works with or without `--armhf yes`. Without `--android`, a plugin already on this pipeline keeps what it has; any other gets the Android builds.
++Android is built for arm64 only (the armhf build is no longer added; a catalogue entry from an older armhf release stays until it is removed by hand). `--android no` leaves the Android build out of the plugin's `.circleci/config.yml`, for a plugin that doesn't work on Android; Climatology keeps the existing Android entries until a replacement for the same target is available or retirement is explicitly agreed. `--android yes` puts the build back. It works with or without `--armhf yes`. Without `--android`, a plugin already on this pipeline keeps what it has; any other gets the Android builds.
+ 
+--- a/ci/RELEASE-PIPELINE.md
++++ b/ci/RELEASE-PIPELINE.md
+@@ -31,3 +31,3 @@
+ | `publish-reviewed` | `deploy-reviewed-artifacts.py` | Re-checks every SHA-256. Refuses if any build of this plugin version is already in the prod repository. Runs Cloudsmith's upload check on every file, then uploads with `--no-republish`, waiting for each to sync. If any upload fails, deletes every package this run created (`rollback.json`); otherwise writes `published.json`. |
+-| `catalogue-pr-dry-run` | `catalogue-pull-request.py prepare` | Clones OpenCPN/plugins, makes branch `<package>-<version>-build<N>`, removes this plugin's older XML for the same targets (whatever their file names), and all its Android XML when the release has no Android build (`tp-setup.py --android no`), and adds the new ones, named as the build named them: `<package>-<version>-<target>.xml`. Refuses a downgrade and the same version from another build. Runs upstream's checks: both schemas, `tools/check-metadata-urls` (retrying up to 5 minutes while Cloudsmith syncs) and `git diff --check`. |
++| `catalogue-pr-dry-run` | `catalogue-pull-request.py prepare` | Clones OpenCPN/plugins, makes branch `<package>-<version>-build<N>`, replaces older XML only for targets included in this release and preserves omitted targets, including Android. Adds the new files, named as the build named them: `<package>-<version>-<target>.xml`. Refuses a downgrade and the same version from another build. Runs upstream's checks: both schemas, `tools/check-metadata-urls` (retrying up to 5 minutes while Cloudsmith syncs) and `git diff --check`. |
+ | `catalogue-pr-auto` | `catalogue-pull-request.py push --phase upstream` | Rebuilds the branch and refuses unless it matches the dry run byte for byte. Refuses a token that can write to OpenCPN/plugins. Pushes the branch to the fork and opens the PR. Only this job has the `opencpn-plugins-pr` context. |

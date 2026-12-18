@@ -524,6 +524,20 @@ void climatology_pi::OnToolbarToolCallback(int id)
     RequestRefresh(m_parent_window); // refresh main window
 }
 
+#ifdef __OCPN__ANDROID__
+void climatology_pi::OnClimatologyDialogDestroyed(ClimatologyDialog *dialog)
+{
+    // Android Back can destroy this modeless dialog. The renderer holds a
+    // reference to it, so drop both before the next chart repaint.
+    if (dialog != m_pClimatologyDialog)
+        return;
+    m_pClimatologyDialog = nullptr;
+    auto *factory = g_pOverlayFactory;
+    g_pOverlayFactory = nullptr;
+    delete factory;
+}
+#endif
+
 void climatology_pi::OnClimatologyDialogClose()
 {
     if(m_pClimatologyDialog) {
