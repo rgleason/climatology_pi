@@ -100,7 +100,8 @@ for cycle in range(2):
     assert log.is_file(), 'OpenCPN did not produce a runtime log'
     shutil.copy2(log, output / f'host-{cycle}.log')
     text = log.read_text(errors='replace')
-    assert re.search(r'PluginLoader: (?:Loading|Initializing) PlugIn:.*climatology_pi\.dll', text), 'Climatology was not initialized'
+    # DeactivatePlugIn logs this only for initialized instances. Loading alone is insufficient.
+    assert re.search(r'PluginLoader: Deactivating PlugIn:.*climatology_pi\.dll', text), 'Climatology was not initialized'
     assert not re.search(r'(?:failed to load|cannot load|undefined symbol).*climatology', text, re.I)
     receipt['cycles'].append(dict(cycle=cycle, exit_code=code, plugin_initialized=True))
     (output / 'runtime-result.json').write_text(json.dumps(receipt, indent=2) + '\n')
