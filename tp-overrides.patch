@@ -1,0 +1,149 @@
+--- a/.circleci/config.yml
++++ b/.circleci/config.yml
+@@ -71,5 +71,8 @@
+     # Alpha: any branch except master, devel, tmp.
+     build_all:
+-        unless: << pipeline.parameters.only >>
++        unless:
++            or:
++              - << pipeline.parameters.only >>
++              - equal: [tp-review, << pipeline.git.branch >>]
+         jobs:
+           - build-android-arm64:
+@@ -122,5 +125,8 @@
+     # Prod: push to master. One approval, then Cloudsmith prod and the catalogue PR.
+     release:
+-        unless: << pipeline.parameters.only >>
++        unless:
++            or:
++              - << pipeline.parameters.only >>
++              - equal: [tp-review, << pipeline.git.branch >>]
+         jobs:
+           - publication-contracts:
+@@ -199,5 +205,8 @@
+     # Beta: tag push. Approval, then Cloudsmith beta.
+     tagged:
+-        unless: << pipeline.parameters.only >>
++        unless:
++            or:
++              - << pipeline.parameters.only >>
++              - equal: [tp-review, << pipeline.git.branch >>]
+         jobs:
+           - build-android-arm64:
+@@ -245,5 +254,8 @@
+     # on any branch; nothing is staged, uploaded or released.
+     selected:
+-        when: << pipeline.parameters.only >>
++        when:
++            or:
++              - << pipeline.parameters.only >>
++              - equal: [tp-review, << pipeline.git.branch >>]
+         jobs:
+           - build-android-arm64
+@@ -267,4 +279,13 @@
+               matrix: {parameters: {release: [bookworm, trixie]}}
+           - build-ubuntu-x86_64-jammy
++
++    compatibility:
++        when:
++            or:
++              - equal: [tp-review, << pipeline.git.branch >>]
++              - equal: [wx329, << pipeline.parameters.only >>]
++        jobs:
++          - publication-contracts
++          - verify-wx329
+ 
+ orbs:
+@@ -397,4 +418,29 @@
+ 
+ jobs:
++    verify-wx329:
++        executor:
++            name: win/server-2022
++            shell: bash.exe
++        environment:
++            CLIMATOLOGY_WX_VERSION: "3.2.9"
++        steps:
++        - checkout
++        - run:
++            name: Install native packaging tools
++            shell: powershell.exe
++            command: |
++              choco install cmake poedit 7zip -y --no-progress
++              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
++        - run:
++            name: Check SDK, ABI, dataset, translations and installed host
++            shell: cmd.exe
++            no_output_timeout: 30m
++            command: ci\circleci-build-msvc64.bat
++        - store_artifacts:
++            path: artifacts
++            destination: qualification
++        - store_artifacts:
++            path: compatibility/windows-x64-wx329
++            destination: compatibility
+ ## ---------------------
+ ## Publication (ci/PUBLISHING.md)
+@@ -427,5 +473,11 @@
+             - run:
+                 name: Upload to Cloudsmith, all or nothing
+-                command: python3 ci/publish_upload.py ~/ws/staged
++                command: |
++                  if [ -n "$CIRCLE_PULL_REQUEST$CIRCLE_PULL_REQUESTS" ] || [ "$CIRCLE_BRANCH" = tp-review ] || [[ "$CIRCLE_BRANCH" = pull/* ]]; then
++                    echo "Review build. Checking uploads locally."
++                    python3 ci/publish_upload.py ~/ws/staged --dry-run
++                  else
++                    python3 ci/publish_upload.py ~/ws/staged
++                  fi
+         - unless:
+             condition: << pipeline.parameters.run_workflow_deploy >>
+@@ -453,4 +505,6 @@
+               python3 ci/check-publication-config.py
+               python3 -m unittest discover -s ci/tests -v
++              python3 -m unittest discover -s ci/public-packages/tests -p 'test_windows_abi.py'
++              python3 -m unittest discover -s ci/public-packages/tests -p 'test_cloudsmith_publication.py'
+     publication-preflight:
+         docker:
+@@ -655,7 +709,21 @@
+         - checkout
+         - run:
+-            privileged: False
++            name: Install native packaging tools
++            shell: powershell.exe
++            command: |
++              choco install cmake poedit 7zip -y --no-progress
++              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
++        - run:
++            name: Check SDK, ABI, dataset, translations and installed host
+             shell: cmd.exe
+-            command: ci\circleci-build-msvc-64.bat
++            no_output_timeout: 30m
++            command: ci\circleci-build-msvc64.bat
++        - store_artifacts:
++            path: artifacts
++            destination: qualification
++        - run:
++            name: Pass the qualified wxWidgets 3.3.4 package to TP
++            shell: cmd.exe
++            command: python ci/tp-windows-package.py
+         - deploy-code
+     # Flatpak, one job per architecture; the workflows run it per SDK (matrix).
+--- a/cmake/PluginSetup.cmake
++++ b/cmake/PluginSetup.cmake
+@@ -116,4 +116,5 @@
+   endif ()
+ elseif (MSVC)
++  set(PKG_BUILD_TARGET "msvc")
+   set(PKG_TARGET "msvc")
+   message(STATUS "${CMLOC}WX_VER: $ENV{WX_VER}")
+@@ -361,4 +362,10 @@
+   string(TOLOWER ${PKG_TARGET_VERSION} PKG_TARGET_VERSION)
+ endif ()
++# Native Windows SDK. Keep the catalogue build target separate from compatibility.
++if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
++  set(PKG_TARGET "msvc-64")
++  set(PKG_TARGET_VERSION "10")
++  unset(PKG_TARGET_WX_VER)
++endif()
+ set(PKG_TARGET_NVR ${PKG_TARGET}-${PKG_TARGET_VERSION})
+ message(

@@ -11,7 +11,7 @@ git submodule update --init opencpn-libs
 ls -la ~/project
 
 # bailout on errors and echo commands.
-set -xe
+set -ex
 sudo apt-get -y --allow-unauthenticated update
 
 DOCKER_SOCK="unix:///var/run/docker.sock"
@@ -20,14 +20,10 @@ echo "DOCKER_OPTS=\"-H tcp://127.0.0.1:2375 -H $DOCKER_SOCK -s devicemapper\"" |
 sudo service docker restart
 sleep 5;
 
-# This registration image contains an x86 executable. Native ARM workers
-# already run our arm64/armhf containers and cannot execute this image.
-if [[ "$(uname -m)" == x86_64 ]]; then
-    if [ "$BUILD_ENV" = "raspbian" ]; then
-        docker run --rm --privileged multiarch/qemu-user-static:register --reset
-    else
-        docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
-    fi
+if [ "$BUILD_ENV" = "raspbian" ]; then
+    docker run --rm --privileged multiarch/qemu-user-static:register --reset
+else
+    docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
 fi
 
 docker run --privileged -d -ti -e "container=docker"  \
@@ -43,9 +39,7 @@ docker run --privileged -d -ti -e "container=docker"  \
     -e "BUILD_ENV=$BUILD_ENV" \
     -e "TZ=$TZ" \
     -e "DEBIAN_FRONTEND=$DEBIAN_FRONTEND" \
-    -v $(pwd):/ci-source:rw -v ~/source_top:/source_top \
-    -v /etc/ssl/certs/ca-certificates.crt:/tmp/climatology-build-ca.crt:ro \
-    $DOCKER_IMAGE /bin/bash
+    -v $(pwd):/ci-source:rw -v ~/source_top:/source_top $DOCKER_IMAGE /bin/bash
 
 DOCKER_CONTAINER_ID=$(docker ps | grep $DOCKER_IMAGE | awk '{print $1}')
 
@@ -53,6 +47,9 @@ echo "Target build: $OCPN_TARGET"
 # Construct and run build script
 rm -f build.sh
 
+cat > build.sh << 'EOF'
+printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' > /etc/apt/apt.conf.d/80-ci-retries
+EOF
 
 if [ "$BUILD_ENV" = "raspbian" ]; then
     if [ "$OCPN_TARGET" = "buster-armhf" ]; then
@@ -88,12 +85,12 @@ else
        [ "$OCPN_TARGET" = "trixie-armhf" ] ||
        [ "$OCPN_TARGET" = "trixie-arm64" ] ||
        [ "$OCPN_TARGET" = "trixie" ] ||
+       [ "$OCPN_TARGET" = "forky-arm64" ] ||
+       [ "$OCPN_TARGET" = "forky" ] ||
        [ "$OCPN_TARGET" = "buster-armhf" ]; then
         cat >> build.sh << EOF
         echo 'debconf debconf/frontend select Noninteractive' | debconf-set-selections
-        bash ci-source/ci/prepare-bullseye.sh
-        apt-get -qq --allow-unauthenticated update --error-on=any
-        DEBIAN_FRONTEND='noninteractive' TZ='America/New_York' apt-get -y --no-install-recommends --allow-change-held-packages install tzdata
+        apt-get -qq --allow-unauthenticated update && DEBIAN_FRONTEND='noninteractive' TZ='America/New_York' apt-get -y --no-install-recommends --allow-change-held-packages install tzdata
         apt-get -y --fix-missing install --allow-change-held-packages --allow-unauthenticated  \
         devscripts equivs wget git build-essential gettext wx-common libgtk2.0-dev libbz2-dev libcurl4-openssl-dev libexpat1-dev libcairo2-dev libarchive-dev liblzma-dev libexif-dev lsb-release openssl libssl-dev
 EOF
@@ -108,7 +105,6 @@ EOF
 EOF
         fi
         if [ "$OCPN_TARGET" = "buster-armhf" ] ||
-           [ "$OCPN_TARGET" = "bullseye-armhf" ] ||
            [ "$OCPN_TARGET" = "bullseye-arm64" ]; then
             echo "BUILD_GTK3: $BUILD_GTK3"
             if [ ! -n "$BUILD_GTK3" ] || [ "$BUILD_GTK3" = "false" ]; then
@@ -141,6 +137,18 @@ EOF
             cat >> build.sh << EOF
             apt-get -y --fix-missing --allow-change-held-packages --allow-unauthenticated install libwxgtk3.2-dev
 EOF
+        elif [ "$WX_VER" = "33" ]; then
+            echo "building for WX33"
+            if [ "$OCPN_TARGET" = "trixie" ] || [ "$OCPN_TARGET" = "forky" ] || [ "$OCPN_TARGET" = "bookworm" ]; then
+                cat >> build.sh << EOF
+                echo "deb [trusted=yes] https://ppa.launchpadcontent.net/opencpn/opencpn/ubuntu noble main" | tee -a /etc/apt/sources.list
+                echo "deb-src [trusted=yes] https://ppa.launchpadcontent.net/opencpn/opencpn/ubuntu noble main" | tee -a /etc/apt/sources.list
+                apt-get -y --allow-unauthenticated update
+EOF
+            fi
+            cat >> build.sh << EOF
+            apt-get -y --fix-missing --allow-change-held-packages --allow-unauthenticated install libwxgtk3.3-dev
+EOF
         fi
         if [ "$OCPN_TARGET" = "focal-armhf" ]; then
             cat >> build.sh << EOF
@@ -156,7 +164,7 @@ EOF
 EOF
         fi
     else
-        cat > build.sh << EOF
+        cat >> build.sh << EOF
         apt-get -qq --allow-unauthenticated update
         apt-get -y --no-install-recommends --allow-change-held-packages --allow-unauthenticated install \
         git cmake build-essential gettext wx-common libgtk2.0-dev libwxbase3.0-dev libwxgtk3.0-dev libbz2-dev libcurl4-openssl-dev libexpat1-dev libcairo2-dev libarchive-dev liblzma-dev libexif-dev lsb-release
@@ -194,6 +202,4 @@ echo "Stopping"
 docker ps -a
 docker stop "$DOCKER_CONTAINER_ID" || true
 docker rm -v "$DOCKER_CONTAINER_ID" || true
-
-
 exit "$build_status"

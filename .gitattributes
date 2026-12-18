@@ -3,3 +3,5 @@ data/** -text
 # Build scripts must remain executable by bash on Windows and Unix.
 *.sh text eol=lf
 *.py text eol=lf
+tp-overrides.patch text eol=lf -whitespace
+tp-profile.json text eol=lf

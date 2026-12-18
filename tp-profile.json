@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "armhf": true,
+  "android": true,
+  "keep": [
+    "cmake/PluginConfigure.cmake",
+    "cmake/PluginLocalization.cmake",
+    "cmake/in-files/org.opencpn.OpenCPN.Plugin.yaml.in"
+  ],
+  "require": [
+    "ci/circleci-build-msvc64.bat",
+    "ci/public-packages/windows64.py",
+    "ci/public-packages/windows-host.py",
+    "ci/public-packages/windows_abi.py",
+    "ci/public-packages/package.py",
+    "ci/public-packages/release.py",
+    "ci/public-packages/windows64-sdk.json",
+    "ci/public-packages/windows64-wx329-sdk.json",
+    "ci/public-packages/cloudsmith_publication.py",
+    "ci/tp-windows-package.py",
+    "include/CycloneTrackIndex.h",
+    "tests/test_cyclone_index.cpp",
+    "opencpn-libs/api-18/ocpn_plugin.h"
+  ]
+}
