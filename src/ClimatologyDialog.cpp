@@ -107,6 +107,9 @@ void ClimatologyDialog::Save()
 
 ClimatologyDialog::~ClimatologyDialog()
 {
+#ifdef __OCPN__ANDROID__
+    pPlugIn->OnClimatologyDialogDestroyed(this);
+#endif
 }
 
 #ifdef __OCPN__ANDROID__

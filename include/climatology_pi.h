@@ -107,6 +107,9 @@ public:
       void SetColorScheme(PI_ColorScheme cs);
 
       void OnClimatologyDialogClose();
+#ifdef __OCPN__ANDROID__
+      void OnClimatologyDialogDestroyed(ClimatologyDialog *dialog);
+#endif
       void SendTimelineMessage(wxDateTime time);
 
 private:
