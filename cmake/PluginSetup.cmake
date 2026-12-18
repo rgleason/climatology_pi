@@ -115,6 +115,7 @@ elseif (MINGW)
     set(PKG_TARGET_VERSION 10)
   endif ()
 elseif (MSVC)
+  set(PKG_BUILD_TARGET "msvc")
   set(PKG_TARGET "msvc")
   message(STATUS "${CMLOC}WX_VER: $ENV{WX_VER}")
   if (NOT "$ENV{WX_VER}" STREQUAL "31")
@@ -157,6 +158,15 @@ elseif (UNIX)
   execute_process(
     COMMAND "lsb_release" "-rs" OUTPUT_VARIABLE PKG_TARGET_VERSION
   )
+  string(STRIP "${PKG_TARGET_VERSION}" PKG_TARGET_VERSION)
+  # Debian testing (e.g. forky) reports "n/a"; the "/" breaks package file names
+  if ("${PKG_TARGET_VERSION}" STREQUAL "n/a")
+    if ("$ENV{OCPN_TARGET}" MATCHES "^forky")
+      set(PKG_TARGET_VERSION 14)
+    else ()
+      set(PKG_TARGET_VERSION "testing")
+    endif ()
+  endif ()
   if ("$ENV{BUILD_ENV}" STREQUAL "debian" OR "$ENV{BUILD_ENV}" STREQUAL
                                              "DEBIAN"
   )
@@ -351,6 +361,12 @@ if (NOT "${PKG_TARGET_VERSION}" STREQUAL "")
   string(STRIP ${PKG_TARGET_VERSION} PKG_TARGET_VERSION)
   string(TOLOWER ${PKG_TARGET_VERSION} PKG_TARGET_VERSION)
 endif ()
+# Native Windows SDK. Keep the catalogue build target separate from compatibility.
+if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+  set(PKG_TARGET "msvc-64")
+  set(PKG_TARGET_VERSION "10")
+  unset(PKG_TARGET_WX_VER)
+endif()
 set(PKG_TARGET_NVR ${PKG_TARGET}-${PKG_TARGET_VERSION})
 message(
   STATUS

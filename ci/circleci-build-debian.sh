@@ -14,8 +14,7 @@ if [ "${CIRCLECI_LOCAL,,}" = "true" ]; then
     fi
 fi
 
-sudo bash ci/prepare-bullseye.sh
-sudo apt-get -qq update --error-on=any
+sudo apt-get -qq update
 sudo apt-get install devscripts equivs
 
 # Install extra build libs
