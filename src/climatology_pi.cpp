@@ -339,11 +339,8 @@ static bool ClimatologyWindAtlasData(const wxDateTime &date, double lat, double 
 static int ClimatologyCycloneTrackCrossings(double lat1, double lon1, double lat2, double lon2,
                                             const wxDateTime &date, int dayrange)
 {
-    if(!g_pOverlayFactory)
-        return -1;
-
-    return g_pOverlayFactory->CycloneTrackCrossings(lat1, lon1, lat2, lon2,
-                                                    date, dayrange);
+    return ClimatologyOverlayFactory::CycloneTrackCrossings(
+        lat1, lon1, lat2, lon2, date, dayrange);
 }
 
 static std::int32_t FinishClimatologyQuery(

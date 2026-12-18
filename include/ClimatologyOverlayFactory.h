@@ -242,12 +242,11 @@ public:
     double getCurCalibratedValue(enum Coord coord, int setting, double lat, double lon);
     double getCalibratedValueMonth(enum Coord coord, int setting, double lat, double lon, int month);
 
-    int CycloneTrackCrossings(
+    static int CycloneTrackCrossings(
         double lat1, double lon1, double lat2, double lon2,
         const wxDateTime &date, int dayrange);
 
     bool m_cyclone_data_complete = false;
-    std::shared_ptr<const climatology::CycloneTrackIndex> m_cyclone_index;
     std::map<std::tuple<int,int,int>, std::list<CycloneState*> > m_cyclone_cache;
 
     void BuildCycloneCache();

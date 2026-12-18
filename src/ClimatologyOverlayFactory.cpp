@@ -132,7 +132,10 @@ double ClimatologyIsoBarMap::CalcParameter(double lat, double lon)
     return m_factory.getCalibratedValueMonth(MAG, m_setting, lat, lon, m_month);
 }
 
-#define CYCLONE_CACHE_SEMAPHORE_COUNT 4
+// Workers acquire the snapshot independently of the UI factory's lifetime.
+// Free() unpublishes it. In-flight readers retain their own reference.
+static std::shared_ptr<const climatology::CycloneTrackIndex> cycloneIndex;
+
 ClimatologyOverlayFactory::ClimatologyOverlayFactory( ClimatologyDialog &dlg )
     : //m_bUpdateCyclones(true),
     m_bCompletedLoading(false),
@@ -686,7 +689,7 @@ void ClimatologyOverlayFactory::Free()
         cyclones[i]->clear();
     }
     m_cyclone_cache.clear();
-    std::atomic_store(&m_cyclone_index,
+    std::atomic_store(&cycloneIndex,
         std::shared_ptr<const climatology::CycloneTrackIndex>());
 }
 
@@ -1494,7 +1497,7 @@ void ClimatologyOverlayFactory::BuildCycloneCache()
     wxLogMessage(climatology_pi + _("cyclone cache time ") + wxString::Format("%ld ms", sw.Time()));
     
     m_cyclone_cache.swap(nextCache); // rendering and settings run on the UI thread
-    std::atomic_store(&m_cyclone_index,
+    std::atomic_store(&cycloneIndex,
         std::shared_ptr<const climatology::CycloneTrackIndex>(nextIndex));
     SendPluginMessage("CLIMATOLOGY_CYCLONE_REVISION", "");
 }
@@ -2298,10 +2301,10 @@ double ClimatologyOverlayFactory::GetMax(int setting)
 int ClimatologyOverlayFactory::CycloneTrackCrossings(double lat1, double lon1,
     double lat2, double lon2, const wxDateTime& date, int dayrange)
 {
-    if (!dayrange) return std::atomic_load(&m_cyclone_index) ? 0 : -1; // availability probe
-    if (!date.IsValid()) return -1;
-    const auto index=std::atomic_load(&m_cyclone_index);
+    const auto index = std::atomic_load(&cycloneIndex);
     if (!index) return -1;
+    if (!dayrange) return 0;  // availability probe
+    if (!date.IsValid()) return -1;
     const auto utc=date.GetTm(wxDateTime::UTC);
     return index->Crossings(lat1,lon1,lat2,lon2,
                            utc.mon*365/12+utc.mday-1,dayrange);
