@@ -54,9 +54,9 @@ def publication_plan(directory, repository, version):
     archive = archives[0]
     xml = archive.with_name(archive.name[:-len('.tar.gz')] + '.xml')
     plugin = ET.parse(xml).getroot()
-    expected_name = 'climatology_pi-' + VERSION + '-msvc-64-10-x86_64-wx334.tar.gz'
+    expected_name = 'climatology_pi-' + VERSION + '-msvc-64-10-x86_64-wx340.tar.gz'
     if archive.name != expected_name:
-        raise ValueError('Only the primary wxWidgets 3.3.4 package can be published')
+        raise ValueError('Only the primary wxWidgets 3.4.0 package can be published')
     expected = {'name': 'Climatology', 'version': VERSION, 'target': 'msvc-64',
                 'target-version': '10', 'target-arch': 'x86_64',
                 'tarball-url': download_url(repository, version, archive.name)}
@@ -69,7 +69,7 @@ def publication_plan(directory, repository, version):
         if len(metadata) != 1 or len(libraries) != 1:
             raise ValueError('Expected one embedded metadata file and one plugin DLL')
         embedded = ET.fromstring(tar.extractfile(metadata[0]).read())
-        validate_windows_abi(tar.extractfile(libraries[0]).read(), '3.3.4')
+        validate_windows_abi(tar.extractfile(libraries[0]).read(), '3.4.0')
     for field, value in expected.items():
         if plugin.findtext(field) != value or embedded.findtext(field) != value:
             raise ValueError('External/embedded publication metadata mismatch: ' + field)

@@ -16,7 +16,7 @@ def prepare(root):
               ('target', 'target-version', 'target-arch', 'build-target', 'version')]
     if labels[:4] != ['msvc-64', '10', 'x86_64', 'msvc'] or not labels[4]:
         raise ValueError(f'Wrong x64 target: {labels}')
-    if archive.name != f'climatology_pi-{labels[4]}-msvc-64-10-x86_64-wx334.tar.gz':
+    if archive.name != f'climatology_pi-{labels[4]}-msvc-64-10-x86_64-wx340.tar.gz':
         raise ValueError('Expected the matching primary host-tested package')
     build = root / 'build'
     build.mkdir()

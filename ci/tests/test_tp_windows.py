@@ -21,10 +21,10 @@ class WindowsHandoff(unittest.TestCase):
         self.xml = work / 'climatology_pi-test.xml'
         self.xml.write_text('<plugin><target>msvc-64</target><target-version>10</target-version>'
                             '<target-arch>x86_64</target-arch><build-target>msvc</build-target>'
-                            '<version>2.0.5.0</version></plugin>')
+                            '<version>2.0.6.0</version></plugin>')
         for name in ('pkg_version.sh', 'cloudsmith-upload.sh'):
             (work / name).write_text('# test')
-        self.name = 'climatology_pi-2.0.5.0-msvc-64-10-x86_64-wx334'
+        self.name = 'climatology_pi-2.0.6.0-msvc-64-10-x86_64-wx340'
         self.archive = self.root / 'public-packages' / (self.name + '.tar.gz')
 
     def package(self, extra=()):
@@ -50,6 +50,6 @@ class WindowsHandoff(unittest.TestCase):
 
     def test_reject_compatibility_package(self):
         self.package()
-        self.archive.rename(self.archive.with_name(self.archive.name.replace('wx334', 'wx329')))
+        self.archive.rename(self.archive.with_name(self.archive.name.replace('wx340', 'wx329')))
         with self.assertRaisesRegex(ValueError, 'primary'):
             native.prepare(self.root)

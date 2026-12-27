@@ -18,12 +18,12 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
-WX_VERSION = os.environ.get('CLIMATOLOGY_WX_VERSION', '3.3.4')
-SDK_FILES = {'3.3.4': 'windows64-sdk.json', '3.2.9': 'windows64-wx329-sdk.json'}
+WX_VERSION = os.environ.get('CLIMATOLOGY_WX_VERSION', '3.4.0')
+SDK_FILES = {'3.4.0': 'windows64-sdk.json', '3.2.9': 'windows64-wx329-sdk.json'}
 if WX_VERSION not in SDK_FILES:
     raise ValueError('Unsupported Windows wxWidgets SDK: ' + WX_VERSION)
-WORK = ROOT / ('.windows64' if WX_VERSION == '3.3.4' else '.windows64-wx329')
-ARTIFACTS = ROOT / 'artifacts' / ('windows-x64' if WX_VERSION == '3.3.4' else 'windows-x64-wx329')
+WORK = ROOT / ('.windows64' if WX_VERSION == '3.4.0' else '.windows64-wx329')
+ARTIFACTS = ROOT / 'artifacts' / ('windows-x64' if WX_VERSION == '3.4.0' else 'windows-x64-wx329')
 
 from windows_abi import validate as validate_windows_abi
 from cloudsmith_publication import context as publication_context, publication_plan
@@ -108,7 +108,9 @@ def prepare_sdk():
     sdk = WORK / 'sdk'
     sdk.mkdir(parents=True, exist_ok=True)
     host_exports = import_library(host / 'opencpn.exe', sdk / 'opencpn.lib')
-    import_library(host / 'z.dll', sdk / 'z.lib')
+    # zlib 1.4 hosts ship libz.dll, older ones z.dll; the plugin must import the host's.
+    zlib = next(host / name for name in ('libz.dll', 'z.dll') if (host / name).is_file())
+    import_library(zlib, sdk / 'z.lib')
     wx = WORK / ('wxWidgets-' + WX_VERSION)
     for filename, expected in pin['wx_archives'].items():
         path = cache / filename
@@ -123,7 +125,7 @@ def prepare_sdk():
         if counterpart.is_file() and digest(image) != digest(counterpart):
             raise RuntimeError(f'Host/wxWidgets runtime mismatch: {image.name}')
     os.environ['PATH'] = str(host) + os.pathsep + str(wxlib) + os.pathsep + os.environ['PATH']
-    os.environ['WX_VER'] = '32' if WX_VERSION == '3.2.9' else '33'
+    os.environ['WX_VER'] = '32' if WX_VERSION == '3.2.9' else '34'
     os.environ['OCPN_TARGET'] = 'MSVC-x64'
     (ARTIFACTS / 'sdk-provenance.json').write_text(json.dumps(pin, indent=2) + '\n')
     return sdk, wx, wxlib, host_exports
@@ -172,13 +174,13 @@ def main():
     library = work / 'Release/climatology_pi.dll'
     verify_host_imports(library, host_exports)
     publication_args = []
-    if os.environ.get('CIRCLECI') == 'true' and WX_VERSION == '3.3.4':
+    if os.environ.get('CIRCLECI') == 'true' and WX_VERSION == '3.4.0':
         repository, version = publication_context()
         publication_args = ['--publication-repository', repository, '--publication-version', version]
     run(sys.executable, ROOT / 'ci/public-packages/package.py', '--binary', library,
         '--build-dir', work, '--kind', 'windows', '--target', 'msvc-64',
         '--target-version', '10', '--arch', 'x86_64', '--wx-version', WX_VERSION, *publication_args)
-    package_dir = ROOT / ('public-packages' if WX_VERSION == '3.3.4' else 'compatibility/windows-x64-wx329')
+    package_dir = ROOT / ('public-packages' if WX_VERSION == '3.4.0' else 'compatibility/windows-x64-wx329')
     archive = next(package_dir.glob('*.tar.gz'))
     run(sys.executable, ROOT / 'ci/public-packages/windows-host.py', archive, WORK / 'host')
     if publication_args:

@@ -23,27 +23,27 @@ packages instead embed their final Cloudsmith download URL before the host
 qualification runs; deployment preserves the exact tested archive bytes.
 
 Windows x86 keeps the existing wxWidgets 3.1 and 3.2 build lanes. Windows
-x64 builds twice: wxWidgets 3.3.4 for OpenCPN 5.15 (`e41f0de`), and wxWidgets
+x64 builds twice: wxWidgets 3.4.0 for OpenCPN 5.15 (`0d3e5d9`), and wxWidgets
 3.2.9 for the older OpenCPN 5.14.2 testing host (`de7e706`). Both installers and
 SDKs are checksum-pinned. Native import libraries come from each host's actual
 exports, and every OpenCPN and wxWidgets C++ import is checked. The finished
 DLL's AMD64 PE import table must match its declared wxWidgets version before
 packaging and again during release collection.
 
-The normal x64 release package ends in `-wx334.tar.gz`. The `-wx329.tar.gz`
+The normal x64 release package ends in `-wx340.tar.gz`. The `-wx329.tar.gz`
 package stays under `compatibility/windows-x64-wx329`, outside the catalogue
 collection. Both hosts advertise `msvc-64`; these binaries are incompatible
 and must not be offered as interchangeable entries for that shared target.
 The workflow retains the legacy package separately for older-host users.
 
 Both Windows x64 variants are Climatology 2.0.2 with the identical 2026.2
-scientific dataset. The `wx334` and `wx329` suffixes identify the host ABI.
+scientific dataset. The `wx340` and `wx329` suffixes identify the host ABI.
 
-CircleCI also runs `build-msvc-64-wx334-2022` and
-`build-msvc-64-wx329-2022`, using this same checksum-pinned builder and stock-host
+CircleCI also runs `build-msvc-wx34-win64` and, on request,
+`verify-wx329`, using this same checksum-pinned builder and stock-host
 qualification. Each job retains its matching package, metadata, checksum,
 SDK/import evidence and runtime results as artifacts. After qualification,
-authorized non-PR builds publish the wxWidgets 3.3.4 tarball and its companion
+authorized non-PR builds publish the wxWidgets 3.4.0 tarball and its companion
 XML to Cloudsmith, then verify both public downloads and their SHA-256 hashes.
 Master builds use `opencpn/climatology-beta`; tagged master builds use prod,
 and development branches use alpha, matching the existing toolkit policy.

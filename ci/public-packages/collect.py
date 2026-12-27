@@ -45,8 +45,8 @@ def collect(roots, destination, expected):
         assert record['plugin_version'] == VERSION and record['baseline_revision'] == BASELINE
         assert record['dataset_version'] == manifest['dataset_version']
         if record['target'] == 'msvc-64':
-            assert record.get('wx_version') == '3.3.4', 'Legacy wx329 packages must stay outside the catalogue collection'
-            assert name.endswith('-wx334.tar.gz'), name
+            assert record.get('wx_version') == '3.4.0', 'Legacy wx329 packages must stay outside the catalogue collection'
+            assert name.endswith('-wx340.tar.gz'), name
         subprocess.run(['xmllint', '--noout', '--schema', str(schema), str(metadata)], check=True, capture_output=True)
         plugin = ET.parse(metadata).getroot()
         assert plugin.findtext('version') == VERSION

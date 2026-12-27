@@ -7,9 +7,11 @@ parameters:
         type: boolean
         default: true
     catalogue_fork:
-        # fork of OpenCPN/plugins the catalogue PR branch is pushed to
+        # fork of OpenCPN/plugins the catalogue PR branch is pushed to. Empty:
+        # <owner of this CircleCI project>/plugins, e.g. pob220/plugins when built
+        # in pob220/climatology_pi, rgleason/plugins in rgleason's.
         type: string
-        default: rgleason/plugins
+        default: ""
     catalogue_base:
         # OpenCPN/plugins branch the catalogue PR targets
         type: enum
@@ -32,7 +34,7 @@ parameters:
 #
 #   build-android-arm64
 #   build-macos-universal
-#   build-msvc-wx32-2022, build-msvc-wx33-win64
+#   build-msvc-wx32-2022, build-msvc-wx34-win64
 #   build-flatpak-x86_64-<sdk>, build-flatpak-aarch64-<sdk>   sdk: 22.08 24.08 25.08 26.08
 #   build-debian-x86_64-<release>, build-debian-arm64-<release>
 #                                              release: bookworm trixie forky
@@ -81,7 +83,7 @@ workflows:
               <<: *std-filters
           - build-msvc-wx32-2022:
               <<: *std-filters
-          - build-msvc-wx33-win64:
+          - build-msvc-wx34-win64:
               <<: *std-filters
           - build-flatpak-x86_64:
               name: build-flatpak-x86_64-<< matrix.sdk >>
@@ -110,7 +112,7 @@ workflows:
                 - build-android-arm64
                 - build-macos-universal
                 - build-msvc-wx32-2022
-                - build-msvc-wx33-win64
+                - build-msvc-wx34-win64
                 - build-flatpak-x86_64
                 - build-flatpak-aarch64
                 - build-debian-x86_64
@@ -139,7 +141,7 @@ workflows:
               <<: *release-filters
           - build-msvc-wx32-2022:
               <<: *release-filters
-          - build-msvc-wx33-win64:
+          - build-msvc-wx34-win64:
               <<: *release-filters
           - build-flatpak-x86_64:
               name: build-flatpak-x86_64-<< matrix.sdk >>
@@ -170,7 +172,7 @@ workflows:
                 - build-android-arm64
                 - build-macos-universal
                 - build-msvc-wx32-2022
-                - build-msvc-wx33-win64
+                - build-msvc-wx34-win64
                 - build-flatpak-x86_64
                 - build-flatpak-aarch64
                 - build-debian-x86_64
@@ -215,7 +217,7 @@ workflows:
               <<: *tag-filters
           - build-msvc-wx32-2022:
               <<: *tag-filters
-          - build-msvc-wx33-win64:
+          - build-msvc-wx34-win64:
               <<: *tag-filters
           - build-flatpak-x86_64:
               name: build-flatpak-x86_64-<< matrix.sdk >>
@@ -261,7 +263,7 @@ workflows:
           - build-android-arm64
           - build-macos-universal
           - build-msvc-wx32-2022
-          - build-msvc-wx33-win64
+          - build-msvc-wx34-win64
           - build-flatpak-x86_64:
               name: build-flatpak-x86_64-<< matrix.sdk >>
               matrix: {parameters: {sdk: ["22.08", "24.08", "25.08", "26.08"]}}
@@ -615,12 +617,15 @@ jobs:
             name: Install catalogue schema validator
             command: sudo apt-get update && sudo apt-get install -y libxml2-utils
         - run:
-            name: Phase << parameters.phase >> - push branch to << pipeline.parameters.catalogue_fork >> and open PR
+            name: Phase << parameters.phase >> - push branch to the plugins fork and open PR
             no_output_timeout: 20m
             command: |
+              FORK="<< pipeline.parameters.catalogue_fork >>"
+              FORK="${FORK:-$CIRCLE_PROJECT_USERNAME/plugins}"
+              echo "Catalogue fork: $FORK"
               python3 ci/catalogue-pull-request.py push reviewed-publication catalogue-pr \
                 --phase "<< parameters.phase >>" \
-                --fork "<< pipeline.parameters.catalogue_fork >>"
+                --fork "$FORK"
         - store_artifacts:
             path: catalogue-pr-<< parameters.phase >>
 
@@ -692,7 +697,7 @@ jobs:
             shell: cmd.exe
             command: ci\circleci-build-msvc.bat
         - deploy-code
-    build-msvc-wx33-win64:
+    build-msvc-wx34-win64:
         executor:
             name: win/server-2022
             shell: bash.exe
@@ -701,7 +706,7 @@ jobs:
             BUILD_ARCH: x86_64
             OCPN_ARCH: "64"
             MSVC_VERSION: 2022
-            WX_VER: 33
+            WX_VER: 34
             DEPLOY_USE_ORB: false
             CLOUDSMITH_PKG_EXT: gz
         steps:
@@ -722,7 +727,7 @@ jobs:
             path: artifacts
             destination: qualification
         - run:
-            name: Pass the qualified wxWidgets 3.3.4 package to TP
+            name: Pass the qualified wxWidgets 3.4.0 package to TP
             shell: cmd.exe
             command: python ci/tp-windows-package.py
         - deploy-code
