@@ -59,7 +59,7 @@ def imports(data):
 
 
 def validate(data, version):
-    family = {"3.3.4": "334", "3.2.9": "32"}[version]
+    family = {"3.4.0": "34", "3.2.9": "32"}[version]
     dependencies = imports(data)
     core = f"wxmsw{family}u_core_vc14x_x64.dll"
     wx = [name for name in dependencies if name.startswith("wx")]

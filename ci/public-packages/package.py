@@ -172,7 +172,7 @@ if __name__ == '__main__':
     parser.add_argument('--target-version', required=True)
     parser.add_argument('--arch', required=True)
     parser.add_argument('--api-version', default='1.18')
-    parser.add_argument('--wx-version', choices=['3.2.9', '3.3.4'])
+    parser.add_argument('--wx-version', choices=['3.2.9', '3.4.0'])
     parser.add_argument('--binary-source-revision', help='Retained CI binary revision when only repackaging data/locales')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--publication-repository')

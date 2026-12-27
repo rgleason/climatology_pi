@@ -3,7 +3,7 @@
 The plugin is **Climatology 2.0.2**, represented as **2.0.2.0** in the toolkit's
 four-component package metadata. Every current package contains the
 **ocpn-climatology-2026.2** dataset, identified by its manifest, source provenance
-and 52 scientific output checksums. Windows x64 packages labelled `wx334` and
+and 52 scientific output checksums. Windows x64 packages labelled `wx340` and
 `wx329` select different host wxWidgets ABIs; both contain this same plugin
 version and scientific dataset. See [Plugin Manager packages](docs/PLUGIN_MANAGER_RELEASE.md).
 

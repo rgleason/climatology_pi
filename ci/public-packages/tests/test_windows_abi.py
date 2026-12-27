@@ -13,21 +13,22 @@ spec.loader.exec_module(abi)
 
 class WindowsPackageAbi(unittest.TestCase):
     def test_catalogue_and_legacy_packages_require_their_own_runtime(self):
-        for target, family, wrong in (("3.3.4", "334", "32"),
-                                      ("3.2.9", "32", "334")):
-            with self.subTest(target=target):
+        for target, family, wrong in (("3.4.0", "34", "32"),
+                                      ("3.4.0", "34", "334"),
+                                      ("3.2.9", "32", "34")):
+            with self.subTest(target=target, wrong=wrong):
                 abi.validate(pe_image(family), target)
                 with self.assertRaisesRegex(ValueError, "wxWidgets ABI"):
                     abi.validate(pe_image(wrong), target)
 
     def test_x86_binary_cannot_be_published_as_x64(self):
         with self.assertRaisesRegex(ValueError, "AMD64"):
-            abi.validate(pe_image(machine=0x14c), "3.3.4")
+            abi.validate(pe_image(machine=0x14c), "3.4.0")
 
     def test_malformed_or_truncated_binaries_fail_closed(self):
         for data in (b"fixture", pe_image()[:300], pe_image()[:670]):
             with self.subTest(length=len(data)), self.assertRaises(ValueError):
-                abi.validate(data, "3.3.4")
+                abi.validate(data, "3.4.0")
 
 
 if __name__ == "__main__":

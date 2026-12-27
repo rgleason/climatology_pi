@@ -25,7 +25,7 @@ The script checks `LONG_DESCRIPTION` (and `XML_DESCRIPTION`, if the plugin sets 
 
 Before copying, the script checks the `.sh` files tp-copy copies from testplugin_pi (root, `.circleci/`, `ci/`, `cmake/`, `msvc/`, `build-deps/`, `buildosx/`, `mingw/`). If any has Windows (CRLF) line endings, which bash can't run, `--copy` refuses and names them; without `--copy` it only warns.
 
-tp-copy only copies; it removes nothing but an old `ci/publication.json`. The script lists what is left over: the root files the template dropped (`.travis.yml`, `appveyor.yml`, `bld.bat`, `compile.bat`, `make-new-plugin.sh`, `submod-up.bat`, `update_submodule_branch.sh` (now `mod-update.sh`); `--remove-obsolete` removes exactly these with `git rm`), files in the template's folders that the template doesn't have (often the plugin's own, such as `cmake/FindPortaudio.cmake`; never removed), and CI files the plugin's committed `config.yml` runs that the template's doesn't (its own jobs would be lost when tp-copy replaces `config.yml`).
+tp-copy only copies; it removes nothing but an old `ci/publication.json`. The script lists what is left over: the root files the template dropped (`.travis.yml`, `appveyor.yml`, `bld.bat`, `compile.bat`, `make-new-plugin.sh`, `submod-up.bat`, `update_submodule_branch.sh` (now `mod-update.sh`), `bldwin-3264.bat` (now `bldwin.bat` and `bldwin64.bat`); `--remove-obsolete` removes exactly these with `git rm`), files in the template's folders that the template doesn't have (often the plugin's own, such as `cmake/FindPortaudio.cmake`; never removed), and CI files the plugin's committed `config.yml` runs that the template's doesn't (its own jobs would be lost when tp-copy replaces `config.yml`).
 
 ## 1. Copy the files from testplugin_pi
 
@@ -55,7 +55,7 @@ If the plugin's `cmake/`, `msvc/` or `ci/circleci-build-*` files come from an ol
 
 | File | What to change |
 | --- | --- |
-| `.circleci/config.yml` | Keep only the build jobs this plugin builds, in all four workflows (`build_all`, `release`, `tagged`, `selected`). Debian and Flatpak are matrices: change the `release` list (e.g. `[bookworm, trixie, forky]`) or the `sdk` list (e.g. `["24.08", "25.08", "26.08"]`). Set the `catalogue_fork` default to `<your-github-user>/plugins`. Leave the `only` default empty. |
+| `.circleci/config.yml` | Keep only the build jobs this plugin builds, in all four workflows (`build_all`, `release`, `tagged`, `selected`). Debian and Flatpak are matrices: change the `release` list (e.g. `[bookworm, trixie, forky]`) or the `sdk` list (e.g. `["24.08", "25.08", "26.08"]`). Leave the `catalogue_fork` default empty: the catalogue PR then goes through `<owner of the CircleCI project>/plugins`, so the same file works in your repository and, after a PR, in the author's. Leave the `only` default empty. |
 | `CMakeLists.txt` | `PACKAGE`, `COMMON_NAME`, `CLOUDSMITH_USER`, `CLOUDSMITH_BASE_REPOSITORY` (the repository name without `-prod`) and `PROD`. The release scripts read the plugin's identity from these (`ci/plugin_identity.py`); there is no separate identity file. Check it with `python ci/plugin_identity.py`. |
 
 ## 3. Check locally
@@ -74,7 +74,7 @@ Both must pass. The second one checks that every workflow in `config.yml` builds
 1. Make sure the plugin's alpha, beta and prod repositories exist on Cloudsmith.
 2. Add `CLOUDSMITH_API_KEY` as a project environment variable.
 3. In **Project Settings → Advanced**, leave **Pass secrets to builds from forked pull requests** off.
-4. In **Organization Settings → Contexts → `opencpn-plugins-pr`**, add this project to the project restriction. Plugins in the same CircleCI organization share this context and its `CATALOGUE_GITHUB_TOKEN`, so you set them up only once. A plugin in another organization needs its own context and token.
+4. In **Organization Settings → Contexts → `opencpn-plugins-pr`**, add this project to the project restriction. Plugins in the same CircleCI organization share this context and its `CATALOGUE_GITHUB_TOKEN`, so you set them up only once. A plugin in another organization needs its own context and token. That includes the plugin's author, if they release from their own repository after merging your PR: they need a fork `<their-github-user>/plugins` of OpenCPN/plugins, the context `opencpn-plugins-pr` with a token that can push to that fork, and a `CLOUDSMITH_API_KEY` that can write to the plugin's repositories.
 
 ## 5. Test, then release
 

@@ -21,7 +21,7 @@ class CompletePackagePublication(unittest.TestCase):
         self.directory = Path(self.temp.name)
         self.repository = 'opencpn/climatology-beta'
         self.version = publication.VERSION + '+123.abcdef0'
-        self.archive = self.directory / ('climatology_pi-' + publication.VERSION + '-msvc-64-10-x86_64-wx334.tar.gz')
+        self.archive = self.directory / ('climatology_pi-' + publication.VERSION + '-msvc-64-10-x86_64-wx340.tar.gz')
         self.xml = self.archive.with_name(self.archive.name[:-len('.tar.gz')] + '.xml')
         plugin = ET.Element('plugin', version='1')
         for key, value in {'name': 'Climatology', 'version': publication.VERSION,
@@ -65,8 +65,8 @@ class CompletePackagePublication(unittest.TestCase):
         self.setUp()
         with self.assertRaisesRegex(ValueError, 'metadata mismatch: tarball-url'):
             publication.publication_plan(self.directory, 'opencpn/climatology-alpha', self.version)
-        self.archive.rename(self.archive.with_name(self.archive.name.replace('wx334', 'wx329')))
-        self.xml.rename(self.xml.with_name(self.xml.name.replace('wx334', 'wx329')))
+        self.archive.rename(self.archive.with_name(self.archive.name.replace('wx340', 'wx329')))
+        self.xml.rename(self.xml.with_name(self.xml.name.replace('wx340', 'wx329')))
         with self.assertRaisesRegex(ValueError, 'primary wxWidgets'):
             self.plan()
 
